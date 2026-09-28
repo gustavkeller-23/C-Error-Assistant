@@ -1,6 +1,6 @@
 #include <stdio.h>
 
-int main(){
+main(){
     int i, j, k;
     int n = 10;
 

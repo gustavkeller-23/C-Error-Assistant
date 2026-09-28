@@ -4,6 +4,8 @@ Limpeza, tokenização e vetorização do código C para treinamento do modelo d
 """
 
 import ast
+import json
+import os
 import re
 
 import numpy as np
@@ -15,7 +17,8 @@ from sklearn.preprocessing import MultiLabelBinarizer
 # CONSTANTES
 # =====================================================
 
-DATA_PATH = "data/dataset.csv"
+# Usa preferencialmente o novo dataset com linhas e compilação anotadas
+DATA_PATH = "data/dataset_with_lines.csv" if os.path.exists("data/dataset_with_lines.csv") else "data/dataset.csv"
 
 # Mapeamento numérico → label PT-BR (deve ser igual ao common.py do scraper)
 LABEL_NAMES = {
@@ -88,12 +91,30 @@ def tokenize_c(code: str) -> str:
 # =====================================================
 
 def parse_labels(raw: str) -> list[str]:
-    """Converte a coluna labels do CSV (ex: '[4, 5]') em lista de strings PT-BR."""
+    """Converte a coluna labels do CSV (ex: '[4, 5]' ou '["erro_de_variaveis"]') em lista de strings PT-BR."""
     try:
-        nums = ast.literal_eval(raw)
-        if isinstance(nums, int):
-            nums = [nums]
-        return [LABEL_NAMES.get(n, f"classe_{n}") for n in nums if n in LABEL_NAMES]
+        raw = raw.strip()
+        if not raw:
+            return []
+        try:
+            data = json.loads(raw)
+        except Exception:
+            data = ast.literal_eval(raw)
+
+        if isinstance(data, (int, str)):
+            data = [data]
+
+        result = []
+        for item in data:
+            if isinstance(item, int) and item in LABEL_NAMES:
+                result.append(LABEL_NAMES[item])
+            elif isinstance(item, str):
+                item_clean = item.strip().lower()
+                if item_clean in ALL_LABELS:
+                    result.append(item_clean)
+                elif item_clean.isdigit() and int(item_clean) in LABEL_NAMES:
+                    result.append(LABEL_NAMES[int(item_clean)])
+        return list(dict.fromkeys(result))  # preserva ordem sem duplicatas
     except Exception:
         return []
 
